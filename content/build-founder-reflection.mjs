@@ -21,7 +21,6 @@ function feature(level = 3) {
   const details = html.match(/<details[\s\S]*?<\/details>/)[0];
   return `<article class="founder-feature topic-video-card home-introduction" aria-labelledby="founder-reflection-title"><div class="home-introduction-copy"><h3 class="founder-panel-title" id="founder-reflection-title">A Founder’s Perspective</h3><p class="home-introduction-caption">${subtitle}</p>${follow}${details}</div><div class="home-introduction-frame">${film}${error}</div></article>`;
 }
-const invitation = `<a class="founder-invitation" href="${destination}"><img src="${media}/opening.webp" width="1672" height="941" alt="" loading="lazy"/><div><p class="section-kicker">A Founder’s Perspective</p><h2>${title}</h2><p>${subtitle}</p><span>Watch or read the reflection <span aria-hidden="true">→</span></span></div></a>`;
 function styles(html) {
   if (!html.includes('/assets/founder-reflection.css')) html = html.replace('</head>', '<link rel="stylesheet" href="/assets/founder-reflection.css?v=2"/></head>');
   return html.replace(/\/assets\/founder-reflection\.css(?:\?[^"\s]*)?/g, '/assets/founder-reflection.css?v=2');
@@ -34,14 +33,14 @@ function playerAssets(html) {
   }
   return html;
 }
-async function update(file, name, anchor, insertion) {
-  let html = remove(await readFile(file, 'utf8'), name);
+async function updateExplore(file, anchor) {
+  let html = remove(await readFile(file, 'utf8'), 'feature');
   if (!html.includes(anchor)) throw Error(`Missing founder feature anchor: ${file}`);
-  html = html.replace(anchor, insertion(mark(name, name === 'feature' ? feature() : `<section class="section-pad compact">${invitation}</section>`)));
-  await writeFile(file, name === 'feature' ? playerAssets(html) : styles(html));
+  html = html.replace(anchor, anchor + mark('feature', feature()));
+  await writeFile(file, playerAssets(html));
 }
 const lead = '<p class="hub-lead">Ideas about human judgment, participation, and the kind of confidence worth building.</p>';
-await update('explore/index.html', 'feature', lead, html => lead + html);
+await updateExplore('explore/index.html', lead);
 let framedExplore = await readFile('explore/index.html', 'utf8');
 for (const href of ['/assets/home-introduction-framed.css?v=1', '/assets/explore-founder-framed.css?v=1']) {
   if (!framedExplore.includes(href.split('?')[0])) framedExplore = framedExplore.replace('</head>', `<link rel="stylesheet" href="${href}"/></head>`);
@@ -59,7 +58,6 @@ if (intro.index < deeper.index) {
     + explore.slice(deeper.index + deeper[0].length);
   await writeFile('explore/index.html', explore);
 }
-await update('reflections/index.html', 'invitation', '<section class="reflection-list', html => `${html}<section class="reflection-list`);
 let videos = remove(await readFile('videos/index.html', 'utf8'), 'video-link');
 videos = videos.replace('<h3>Founder Conversations</h3>', '<h3>Founder Conversations</h3>' + mark('video-link', `<p><a href="${destination}">${title} →</a></p>`));
 await writeFile('videos/index.html', videos);

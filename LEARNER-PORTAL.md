@@ -1894,3 +1894,7 @@ and the 14.8-second transition into unchanged footage; at 6 seconds the blue-sui
 avatar displays “Welcome to AI Confidence Academy.” with captions on and the
 ACA seal present. Original framed layout remains intact. No remaining work
 for this five-word addition.
+
+## Co-founder video on Reflections — December 11, 2026
+
+Terrence selected the reviewed 2:55.52 film opening with “My experience with AI is only part of the story.” The Reflections page uses the approved captions, closing card, and return to the opening card. Its dedicated stream is `assets/co-founder-reflection/film.m3u8`. The published Explore AI film has a separate source. The release packages the approved edit for streaming with all 4,388 frames and the original audio. Terrence deferred any further avatar render.
