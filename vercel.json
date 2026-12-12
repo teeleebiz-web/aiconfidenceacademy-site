@@ -1,69 +1,21 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm ci",
-  "ignoreCommand": "node operations/vercel-build-guard.mjs",
-  "buildCommand": "npm run build:site",
-  "outputDirectory": "vercel-public",
-  "functions": {
-    "api/site.mjs": {
-      "includeFiles": "private-dist/**",
-      "maxDuration": 60
-    }
-  },
-  "crons": [
+  "ignoreCommand": "exit 1",
+  "installCommand": "true",
+  "buildCommand": "mkdir -p public && cp -R reflections assets public/ && cp site.js favicon.svg aca-official-seal.png public/",
+  "outputDirectory": "public",
+  "headers": [
     {
-      "path": "/api/operations/maintenance",
-      "schedule": "0 21 * * *"
-    },
-    {
-      "path": "/api/email/newsletter-maintenance",
-      "schedule": "0 18 * * *"
-    },
-    {
-      "path": "/api/enrollment/installment-maintenance",
-      "schedule": "0 9 * * *"
-    },
-    {
-      "path": "/api/email/lesson-release-maintenance",
-      "schedule": "0 16 * * *"
-    }
-  ],
-  "routes": [
-    {
-      "src": "^/(.*)$",
-      "headers": {
-        "X-Content-Type-Options": "nosniff",
-        "X-Frame-Options": "DENY",
-        "Referrer-Policy": "strict-origin-when-cross-origin",
-        "Strict-Transport-Security": "max-age=31536000"
-      },
-      "continue": true
-    },
-    {
-      "src": "^/(learn|control-center)(/.*)?$",
-      "headers": { "X-Robots-Tag": "noindex, nofollow, noarchive" },
-      "continue": true
-    },
-    {
-      "handle": "filesystem"
-    },
-    {
-      "src": "^/api/bookstore/([^/]+)/?$",
-      "dest": "/api/bookstore.mjs?route=$1"
-    },
-    {
-      "src": "^/$",
-      "dest": "/api/site.mjs?__aca_path=index.html"
-    },
-    {
-      "src": "^/(.*)$",
-      "dest": "/api/site.mjs?__aca_path=$1"
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     }
   ],
   "git": {
-    "deploymentEnabled": {
-      "aca-agent/**": false
-    }
+    "deploymentEnabled": false
   }
 }
