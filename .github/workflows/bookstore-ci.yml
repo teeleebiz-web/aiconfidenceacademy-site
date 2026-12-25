@@ -1,10 +1,10 @@
 name: ACA bookstore checks
 on:
   pull_request:
-    paths: ['bookstore/**', 'api/bookstore.mjs', '.github/workflows/bookstore-ci.yml']
+    paths: ['bookstore/**', 'api/bookstore.mjs', 'portal/src/bookstore/**', 'portal/src/PortalEntry.tsx', 'portal/src/ControlCenterEntry.tsx', 'portal/src/components/AcademyControlCenter.tsx', 'portal/src/components/SignIn.tsx', 'supabase/migrations/*aca_book*', '.github/workflows/bookstore-ci.yml']
   push:
     branches: [main]
-    paths: ['bookstore/**', 'api/bookstore.mjs', '.github/workflows/bookstore-ci.yml']
+    paths: ['bookstore/**', 'api/bookstore.mjs', 'portal/src/bookstore/**', 'portal/src/PortalEntry.tsx', 'portal/src/ControlCenterEntry.tsx', 'portal/src/components/AcademyControlCenter.tsx', 'portal/src/components/SignIn.tsx', 'supabase/migrations/*aca_book*', '.github/workflows/bookstore-ci.yml']
 permissions:
   contents: read
 jobs:
@@ -20,4 +20,10 @@ jobs:
           node --check api/bookstore.mjs
           node --check bookstore/service.mjs
           node --check bookstore/http.mjs
-          node --test bookstore/service.test.mjs
+          node --test bookstore/*.test.mjs
+      - name: Check owner and reader portal
+        run: |
+          npm ci --ignore-scripts
+          npm run typecheck
+          npm test -- bookstore/bookstore.test.tsx bookstore/BookstoreEntry.test.tsx components/AcademyControlCenter.test.tsx ControlCenterEntry.test.tsx controlCenterRoute.test.ts
+          npx vite build --config portal/vite.config.ts --outDir ../aca-ci-build --emptyOutDir

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { controlCenterPath, isControlCenterEntry } from './controlCenterRoute'
+import { isBookstoreEntry } from './bookstore/bookstoreRoute'
 
+const Bookstore = lazy(() => import('./bookstore/BookstoreEntry').then(module => ({ default: module.BookstoreEntry })))
 const AskAca = lazy(() => import('./AskAcaEntry').then(module => ({ default: module.AskAcaEntry })))
 const LearnerPortal = lazy(() => import('./App').then(module => ({ default: module.App })))
 const ControlCenter = lazy(() => import('./ControlCenterEntry').then(module => ({ default: module.ControlCenterEntry })))
@@ -11,7 +13,8 @@ export function PortalEntry() {
   const incomingUrl = new URL(window.location.href)
   const trialAccess = /^\/learn\/?$/.test(incomingUrl.pathname) && incomingUrl.searchParams.get('view')==='trial-access'
   const askAca = /^\/learn\/?$/.test(incomingUrl.pathname) && incomingUrl.searchParams.get('view') === 'ask-aca'
-  const controlCenter = !askAca && isControlCenterEntry(incomingUrl, window.localStorage)
+  const bookstore = isBookstoreEntry(incomingUrl, window.localStorage)
+  const controlCenter = !askAca && !bookstore && isControlCenterEntry(incomingUrl, window.localStorage)
   const entryAddress = incomingUrl.href
   useEffect(() => {
     if (!controlCenter) return
@@ -29,6 +32,6 @@ export function PortalEntry() {
     || ['trial', 'workbooks'].includes(incomingUrl.searchParams.get('view') || '')
     || incomingUrl.hash === '#my-workbooks'
   return <Suspense fallback={<div className="loading-screen">{controlCenter ? 'Opening Academy control center…' : 'Preparing your ACA learning space…'}</div>}>
-    {trialAccess ? <TrialAccess /> : askAca ? <AskAca /> : controlCenter ? <ControlCenter /> : specificLearnerEntry ? <LearnerPortal /> : <LearnerEntry />}
+    {trialAccess ? <TrialAccess /> : bookstore ? <Bookstore /> : askAca ? <AskAca /> : controlCenter ? <ControlCenter /> : specificLearnerEntry ? <LearnerPortal /> : <LearnerEntry />}
   </Suspense>
 }

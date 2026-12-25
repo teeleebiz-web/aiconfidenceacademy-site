@@ -67,3 +67,15 @@ it('clears owner records when the server rejects a refreshed session',async()=>{
  const user=userEvent.setup();render(<AcademyControlCenter accessToken="owner-token"/>);await screen.findByRole('heading',{name:'Phase operations'});denied=true
  await user.click(screen.getByRole('button',{name:'Refresh Academy records'}));expect(await screen.findByRole('alert')).toHaveProperty('textContent','Academy owner access is required.');await waitFor(()=>expect(screen.queryByText('Learner One')).toBeNull())
 })
+
+it('opens bookstore in the existing owner control center without unrelated operations controls',async()=>{
+ const user=userEvent.setup()
+ const fetcher=vi.fn(async(url:string)=>url.includes('/draft-catalog')?response({titles:[]}):response(snapshot))
+ vi.stubGlobal('fetch',fetcher)
+ render(<AcademyControlCenter accessToken="owner-token"/>)
+ await screen.findByRole('heading',{name:'Phase operations'})
+ await user.click(within(screen.getByRole('navigation',{name:'Academy administration'})).getByRole('button',{name:'Bookstore'}))
+ await screen.findByRole('heading',{name:'Bookstore files'})
+ expect(screen.getByRole('heading',{name:'Customer access'})).toBeTruthy()
+ expect(screen.queryByRole('button',{name:'Grant trial access'})).toBeNull()
+})

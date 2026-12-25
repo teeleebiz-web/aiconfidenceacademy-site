@@ -40,8 +40,9 @@ export async function createBookCheckout(config, user, editionId) {
     mode: 'payment', customer_email: user.email, client_reference_id: order.id,
     line_items: [{ price: priceId, quantity: 1 }],
     metadata: { aca_book_order: order.id },
+    payment_intent_data: { metadata: { aca_book_order: order.id } },
     integration_identifier: 'aca_bookstore_' + randomBytes(8).toString('hex').replace(/[0-9]/g, 'a').slice(0,8),
-    success_url: config.websiteUrl + '/library/?purchase=received',
+    success_url: config.websiteUrl + '/learn/?view=bookstore&purchase=received',
     cancel_url: config.websiteUrl + '/library/',
   }, { idempotencyKey: 'aca-book-' + order.id })
   result(await config.db.from('aca_book_orders').update({ stripe_session_id: session.id }).eq('id', order.id))

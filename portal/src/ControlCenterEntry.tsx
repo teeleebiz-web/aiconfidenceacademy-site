@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { SignIn } from './components/SignIn'
 import { controlCenterReturnKey } from './controlCenterRoute'
+import { bookstoreReturnKey } from './bookstore/bookstoreRoute'
 
 const AcademyControlCenter = lazy(() => import('./components/AcademyControlCenter').then(module => ({ default: module.AcademyControlCenter })))
 
@@ -48,6 +49,7 @@ export function ControlCenterEntry() {
   async function requestSignInLink(email: string) {
     // Reuse the existing approved Auth callback. PortalEntry sends the callback
     // straight back here before importing or opening any curriculum component.
+    window.localStorage.removeItem(bookstoreReturnKey)
     window.localStorage.setItem(controlCenterReturnKey, String(Date.now() + 60 * 60 * 1000))
     const { error } = await supabase.auth.signInWithOtp({ email, options: {
       shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/learn/`,

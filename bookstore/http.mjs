@@ -1,4 +1,5 @@
 import { bookUser, createBookCheckout, fulfillBookSession, bookDownload, bookLibrary, bookPlayback, bookProgress, saveBookProgress, BookstoreError } from './service.mjs'
+import { refundBookCharge, requireDeliveryWorker, dispatchBookEmails, bookAccessRecovery } from './delivery.mjs'
 import { requireBookOwner, draftCatalog, prepareDraftUpload, registerDraftUpload } from './drafts.mjs'
 
 async function body(req) {
@@ -46,6 +47,10 @@ export async function handleBookstore(req, res, config, route) {
       if (probe.error) throw new BookstoreError(503, 'Bookstore database is temporarily unavailable.')
       json(res, 200, { store: 'ACA Bookstore', salesEnabled: Boolean(config.salesEnabled && config.stripe && config.webhookSecret), status: 'preparing_editions' }); return
     }
+    if (route === 'delivery-worker' && req.method === 'POST') {
+      requireDeliveryWorker(config,req.headers.authorization)
+      json(res,200,await dispatchBookEmails(config));return
+    }
     if (route === 'webhook' && req.method === 'POST') {
       if (!config.stripe || !config.webhookSecret) throw new BookstoreError(503, 'Book payment processing is not enabled.')
       let event
@@ -53,10 +58,12 @@ export async function handleBookstore(req, res, config, route) {
       catch { throw new BookstoreError(400, 'Invalid payment event.') }
       if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
         await fulfillBookSession(config, event.data.object.id)
+      } else if(event.type==='charge.refunded') {
+        await refundBookCharge(config,event.data.object.id)
       }
       json(res, 200, { received: true }); return
     }
-    const ownerRoutes = ['draft-catalog','draft-upload','draft-register']
+    const ownerRoutes = ['draft-catalog','draft-upload','draft-register','access-recovery']
     if (!['checkout', 'download', 'purchases', 'library', 'playback', 'progress', ...ownerRoutes].includes(route)) throw new BookstoreError(404, 'Bookstore endpoint not found.')
     const readOnly = ['purchases','library','draft-catalog'].includes(route)
     if (route === 'progress' ? !['GET', 'POST'].includes(req.method)
@@ -83,6 +90,7 @@ export async function handleBookstore(req, res, config, route) {
     const data = route === 'checkout' ? await createBookCheckout(config,user,input?.editionId)
       : route === 'playback' ? await bookPlayback(config,user,input?.fileId)
       : route === 'progress' ? await saveBookProgress(config,user,input)
+      : route === 'access-recovery' ? await bookAccessRecovery(config,input?.email)
       : route === 'draft-upload' ? await prepareDraftUpload(config,input)
       : route === 'draft-register' ? await registerDraftUpload(config,input)
       : await bookDownload(config,user,input?.fileId)

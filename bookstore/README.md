@@ -14,10 +14,10 @@ Fulfillment verifies the Checkout session, payment status, environment, selected
 
 ## Required before opening sales
 
-1. Approve and upload the first complete ebook or audiobook edition, cover, sample, price, and refund terms.
-2. Complete the buyer sign-in and purchases page and the email outbox delivery worker. The current success URL returns to the catalog; it is not a completed customer delivery screen.
-3. Add full refund access revocation and customer support recovery before opening live sales. Downloads already reject orders marked refunded.
-4. Configure a separate sandbox book webhook for `checkout.session.completed` and `checkout.session.async_payment_succeeded`, and then verify purchase, delivered email, authorized download, duplicates, declines, and refunds. Do not set the sales flag before this acceptance gate.
+1. Complete the approved edition and launch configuration.
+2. Verify the buyer sign-in, owned library, and delivery worker in a protected deployment. The development success URL now returns to My Books.
+3. Verify full-refund access revocation and owner recovery with disposable payment fixtures.
+4. Configure a separate sandbox book webhook for `checkout.session.completed` and `checkout.session.async_payment_succeeded`, and `charge.refunded`, then verify purchase, delivered email, authorized download, duplicates, declines, and refunds. Do not set the sales flag before this acceptance gate.
 5. Enable production only after a controlled live verification of the approved first product.
 
 The code and database foundation are not a claim that the complete customer purchase flow has passed.
@@ -53,3 +53,11 @@ For listening-progress database acceptance in a disposable environment, execute 
 
 For draft registration, run its migration without the final commit, then `bookstore/draft-file.acceptance.sql`, and roll back. This verifies the database rejects missing uploads, incompatible formats, oversized files and non-draft editions; a positive Storage upload and playback integration check still requires a disposable test file and a configured development deployment.
 
+
+## Owner and reader portal (development)
+
+The existing ACA control center now has a Bookstore tab with the draft title and edition selector, registered file list, private signed uploads and retry-safe file registration, and exact-email customer access lookup. It reuses existing verified owner authentication. The private reader entry is `/learn/?view=bookstore`, using existing ACA email-link/password sign-in without learner enrollment. New-account link creation defaults off and is offered only when the existing server status reports the bookstore enablement flag; a returning checkout reader can refresh the library while payment fulfillment settles. Owned formats are grouped into one book with ebook/audiobook selection, secure downloads, audio chapters, speed control, expiring audio source renewal, and account-linked resume position with revision conflict detection. Browser storage holds only a fallback bookmark keyed by account and edition, never a signed file URL.
+
+The development email/refund migration `20261225092000_aca_book_delivery_recovery.sql` adds a leased delivery outbox, role-restricted exact account recovery lookup, and atomic full-refund revocation (preserving another valid paid order for the same edition). The dedicated bookstore Stripe webhook accepts full refund events; the checkout PaymentIntent metadata binds the refund to its bookstore order. The existing enrollment webhook is untouched. POST `delivery-worker` requires the existing cron secret and an explicit separate `ACA_BOOKSTORE_DELIVERY_ENABLED=true` flag and live mode. Its stable provider idempotency key, bounded automatic retry period and review state prevent an indefinite resend loop. No scheduled worker, provider message, or launch flag has been enabled. Recovery is read-only; it reports access, payment and delivery status and does not manufacture an entitlement.
+
+Run `node --test bookstore/*.test.mjs`, `npm run typecheck`, and `npm test -- bookstore/bookstore.test.tsx bookstore/BookstoreEntry.test.tsx components/AcademyControlCenter.test.tsx ControlCenterEntry.test.tsx controlCenterRoute.test.ts`. Run `bookstore/delivery.acceptance.sql` after the delivery migration in a rollback-only transaction; it checks exclusive email claim, lease validation, one delivery, full-refund idempotency, retained alternative purchase, early-refund ordering, and environment-scoped access lookup. No user files, emails or customer orders are created by these fixture tests. The branch does not deploy automatically. A controlled browser/preview acceptance pass with actual authentication, Storage and the separate payment sandbox remains necessary before deployment.
