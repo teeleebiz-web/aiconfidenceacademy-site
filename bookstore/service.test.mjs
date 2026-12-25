@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
 import { bookUser, bookDownload, bookLibrary, bookPlayback, bookProgress, saveBookProgress, createBookCheckout, fulfillBookSession } from './service.mjs'
 import { handleBookstore } from './http.mjs'
+import { prepareDraftUpload, registerDraftUpload } from './drafts.mjs'
 
 const editionId='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'
 const fileId='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb'
@@ -224,5 +225,55 @@ test('progress route enforces authorization and handles authenticated reads and 
   const req=Readable.from([JSON.stringify({fileId,positionSeconds:20,expectedRevision:0})]);req.method='POST';req.headers={authorization:'Bearer token'}
   await handleBookstore(req,res,config,'progress')
   assert.equal(status,200);assert.equal(body.progress.revision,1)
+})
+
+const draftInput={editionId,fileId,name:'Chapter 1',mimeType:'audio/mpeg',sizeBytes:1024,position:1}
+test('draft routes require the existing server-verified owner permission',async()=>{
+  let status,body
+  const res={writeHead(s){status=s},end(b){body=JSON.parse(b)}}
+  const db=dbFake({aca_book_titles:[]})
+  for(const route of ['draft-catalog','draft-upload','draft-register']){
+    const req=Readable.from([JSON.stringify(draftInput)]);req.method=route==='draft-catalog'?'GET':'POST';req.headers={authorization:'Bearer token'}
+    await handleBookstore(req,res,{db,reviewerCheck:async()=>false},route)
+    assert.equal(status,403)
+  }
+  assert.equal(db.calls.length,0)
+  await handleBookstore({method:'GET',headers:{authorization:'Bearer token'}},res,{db,reviewerCheck:async token=>token==='token'},'draft-catalog')
+  assert.equal(status,200);assert.deepEqual(body,{titles:[]})
+})
+test('draft upload limits the format and size and never changes an edition state',async()=>{
+  const db=dbFake({aca_book_editions:{id:editionId,format:'audiobook',status:'draft'}})
+  let issued
+  db.storage.from= bucket=>({createSignedUploadUrl:async(path,options)=>{issued={bucket,path,options};return {data:{token:'fixture-token'}}}})
+  const result=await prepareDraftUpload({db},draftInput)
+  assert.equal(result.path,`${editionId}/${result.fileId}.mp3`)
+  assert.deepEqual(issued,{bucket:'aca-bookstore-files',path:result.path,options:{upsert:false}})
+  assert.equal(result.expiresIn,7200)
+  assert.ok(db.calls.every(c=>!c.write))
+  await assert.rejects(prepareDraftUpload({db},{...draftInput,sizeBytes:52428801}),{status:400})
+  await assert.rejects(prepareDraftUpload({db},{...draftInput,mimeType:'application/pdf'}),{status:400})
+  const published=dbFake({aca_book_editions:{id:editionId,format:'audiobook',status:'published'}})
+  await assert.rejects(prepareDraftUpload({db:published},draftInput),{status:409})
+})
+test('draft registration requires server confirmation and ignores arbitrary object paths',async()=>{
+  const db=dbFake();let checked
+  db.rpc=async(name,args)=>{checked={name,args};return {data:{status:'saved',file:{id:fileId}}}}
+  assert.deepEqual(await registerDraftUpload({db},{...draftInput,objectPath:'other/secret.mp3'}),{file:{id:fileId}})
+  assert.deepEqual(checked,{name:'aca_register_book_draft_file',args:{p_edition_id:editionId,p_file_id:fileId,p_display_name:'Chapter 1',p_mime_type:'audio/mpeg',p_size_bytes:1024,p_position:1}})
+  db.rpc=async()=>({data:{status:'not_ready'}})
+  await assert.rejects(registerDraftUpload({db},draftInput),{status:409})
+  db.rpc=async()=>({data:{status:'denied'}})
+  await assert.rejects(registerDraftUpload({db},draftInput),{status:409})
+})
+test('API accepts platform-parsed JSON without changing signed webhook handling',async()=>{
+  const db=dbFake()
+  db.rpc=async()=>({data:{status:'saved',file:{id:fileId}}})
+  let status,body
+  const res={writeHead(s){status=s},end(b){body=JSON.parse(b)}}
+  const config={db,reviewerCheck:async()=>true}
+  await handleBookstore({method:'POST',headers:{authorization:'Bearer token'},body:draftInput},res,config,'draft-register')
+  assert.equal(status,200);assert.equal(body.file.id,fileId)
+  await handleBookstore({method:'POST',headers:{authorization:'Bearer token'},body:[]},res,config,'draft-register')
+  assert.equal(status,400)
 })
 

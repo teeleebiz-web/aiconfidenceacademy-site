@@ -14,8 +14,18 @@ export default async function handler(req, res) {
       salesEnabled: process.env.ACA_BOOKSTORE_SALES_ENABLED === 'true',
       webhookSecret: process.env.ACA_BOOKSTORE_WEBHOOK_SECRET,
       websiteUrl: 'https://aiconfidenceacademy.org',
+      reviewerCheck: async token => {
+        const scoped = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+          auth: {persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
+          global: {headers:{Authorization:`Bearer ${token}`}},
+        })
+        const {data,error} = await scoped.rpc('is_aca_curriculum_owner')
+        if (error) throw new Error('Owner access unavailable')
+        return data===true
+      },
     }
   }
   const route = req.query?.route ?? new URL(req.url, 'https://checkout.aiconfidenceacademy.org').searchParams.get('route')
   return handleBookstore(req, res, config, route)
 }
+

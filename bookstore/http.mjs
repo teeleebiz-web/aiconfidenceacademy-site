@@ -1,4 +1,5 @@
 import { bookUser, createBookCheckout, fulfillBookSession, bookDownload, bookLibrary, bookPlayback, bookProgress, saveBookProgress, BookstoreError } from './service.mjs'
+import { requireBookOwner, draftCatalog, prepareDraftUpload, registerDraftUpload } from './drafts.mjs'
 
 async function body(req) {
   const chunks = []; let size = 0
@@ -8,6 +9,19 @@ async function body(req) {
     chunks.push(Buffer.from(chunk))
   }
   return Buffer.concat(chunks)
+}
+async function jsonBody(req) {
+  // Vercel may supply an already parsed request body. Preserve the raw stream
+  // reader above for Stripe signature verification.
+  const raw = req.body === undefined ? await body(req)
+    : Buffer.isBuffer(req.body) || typeof req.body === 'string' ? req.body
+    : JSON.stringify(req.body)
+  if (Buffer.byteLength(raw) > 262144) throw new BookstoreError(413, 'Request too large.')
+  try {
+    const parsed = JSON.parse(raw.toString())
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error()
+    return parsed
+  } catch { throw new BookstoreError(400, 'Invalid request.') }
 }
 const json = (res, status, data) => {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
@@ -42,11 +56,16 @@ export async function handleBookstore(req, res, config, route) {
       }
       json(res, 200, { received: true }); return
     }
-    if (!['checkout', 'download', 'purchases', 'library', 'playback', 'progress'].includes(route)) throw new BookstoreError(404, 'Bookstore endpoint not found.')
-    const readOnly = route === 'purchases' || route === 'library'
+    const ownerRoutes = ['draft-catalog','draft-upload','draft-register']
+    if (!['checkout', 'download', 'purchases', 'library', 'playback', 'progress', ...ownerRoutes].includes(route)) throw new BookstoreError(404, 'Bookstore endpoint not found.')
+    const readOnly = ['purchases','library','draft-catalog'].includes(route)
     if (route === 'progress' ? !['GET', 'POST'].includes(req.method)
       : ((readOnly && req.method !== 'GET') || (!readOnly && req.method !== 'POST'))) throw new BookstoreError(405, 'Method not allowed.')
     const user = await bookUser(config.db, req.headers.authorization)
+    if (ownerRoutes.includes(route)) {
+      await requireBookOwner(config, req.headers.authorization)
+      if (route === 'draft-catalog') { json(res, 200, await draftCatalog(config)); return }
+    }
     if (route === 'library') {
       const after = new URL(req.url || '/', 'https://checkout.aiconfidenceacademy.org').searchParams.get('after')
       json(res, 200, await bookLibrary(config, user, after)); return
@@ -60,11 +79,12 @@ export async function handleBookstore(req, res, config, route) {
       if (records.error) throw new BookstoreError(503, 'Purchase history is temporarily unavailable.')
       json(res, 200, { purchases: records.data }); return
     }
-    let input
-    try { input = JSON.parse((await body(req)).toString('utf8')) } catch(e) { if(e instanceof BookstoreError) throw e; throw new BookstoreError(400, 'Invalid request.') }
+    const input = await jsonBody(req)
     const data = route === 'checkout' ? await createBookCheckout(config,user,input?.editionId)
       : route === 'playback' ? await bookPlayback(config,user,input?.fileId)
       : route === 'progress' ? await saveBookProgress(config,user,input)
+      : route === 'draft-upload' ? await prepareDraftUpload(config,input)
+      : route === 'draft-register' ? await registerDraftUpload(config,input)
       : await bookDownload(config,user,input?.fileId)
     json(res, 200, data)
   } catch(error) {

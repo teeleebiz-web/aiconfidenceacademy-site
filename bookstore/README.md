@@ -35,9 +35,21 @@ The progress endpoints require the separate `20261225090000_aca_book_listening_p
 
 The existing public catalog, enrollment and payment configuration are unchanged. These endpoints do not open sales or publish editions. Connect the customer-facing sign-in/library/player UI and outbox delivery only in the development workflow; do not use unapproved manuscript or audio files.
 
+## Owner draft file preparation (development)
+
+These routes additionally require the Academy's existing verified owner allowlist; normal verified accounts cannot use them.
+
+- GET `draft-catalog`: inspect titles, editions, and registered file metadata.
+- POST `draft-upload` with `{editionId,name,mimeType,sizeBytes,position}`: prepare a signed, non-overwriting private Storage upload for a draft edition. Upload using the returned path and token; the current limit is 50 MB per file. Use individual MP3 chapters for larger audio packages.
+- POST `draft-register` with the same metadata and the returned `fileId`: register the uploaded object after the server checks its real Storage metadata, edition format and draft state. A retry with identical metadata is idempotent.
+
+The registration route requires `20261225091000_aca_book_draft_file_registration.sql`. The owner verification reuses ACA's existing private allowlist and the verified caller token. No route changes pricing, edition publication, existing file contents, or payment configuration. Never store paid files in the public website asset directory.
+
 ## Checks
 
 Run `node --test bookstore/service.test.mjs`. Database transaction checks verify duplicate fulfillment, amount mismatch rejection, one grant and outbox row, RLS, and absence of public storage access with fixtures rolled back afterward.
 
 For listening-progress database acceptance in a disposable environment, execute the migration without its final commit, then `bookstore/progress.acceptance.sql`, and roll back the entire transaction. This tests paid access, chapter changes, stale writes, account/environment isolation and refund denial without retaining fixture records.
+
+For draft registration, run its migration without the final commit, then `bookstore/draft-file.acceptance.sql`, and roll back. This verifies the database rejects missing uploads, incompatible formats, oversized files and non-draft editions; a positive Storage upload and playback integration check still requires a disposable test file and a configured development deployment.
 
