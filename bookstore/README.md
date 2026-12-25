@@ -22,6 +22,22 @@ Fulfillment verifies the Checkout session, payment status, environment, selected
 
 The code and database foundation are not a claim that the complete customer purchase flow has passed.
 
+## Customer access and listening (development)
+
+The existing authenticated bookstore API also supports:
+
+- GET `library?after=<edition-id>`: paginated owned editions and ordered file metadata; no private object paths or payment information.
+- POST `playback` with `{fileId}`: a five-minute inline audio URL, only for an entitled MP3 chapter. A player must renew the URL before subsequent range requests expire.
+- GET `progress?editionId=<edition-id>`: account-linked audiobook bookmark or null.
+- POST `progress` with `{fileId,positionSeconds,expectedRevision}`: save the current chapter/time. Use revision 0 for a new bookmark; on conflict reload the saved bookmark before allowing another save.
+
+The progress endpoints require the separate `20261225090000_aca_book_listening_progress.sql` migration. It is not applied merely by editing or deploying source. The migration grants progress access only to the server role; the function rechecks the exact paid order, chapter, account and environment.
+
+The existing public catalog, enrollment and payment configuration are unchanged. These endpoints do not open sales or publish editions. Connect the customer-facing sign-in/library/player UI and outbox delivery only in the development workflow; do not use unapproved manuscript or audio files.
+
 ## Checks
 
 Run `node --test bookstore/service.test.mjs`. Database transaction checks verify duplicate fulfillment, amount mismatch rejection, one grant and outbox row, RLS, and absence of public storage access with fixtures rolled back afterward.
+
+For listening-progress database acceptance in a disposable environment, execute the migration without its final commit, then `bookstore/progress.acceptance.sql`, and roll back the entire transaction. This tests paid access, chapter changes, stale writes, account/environment isolation and refund denial without retaining fixture records.
+

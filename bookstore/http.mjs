@@ -1,4 +1,4 @@
-import { bookUser, createBookCheckout, fulfillBookSession, bookDownload, BookstoreError } from './service.mjs'
+import { bookUser, createBookCheckout, fulfillBookSession, bookDownload, bookLibrary, bookPlayback, bookProgress, saveBookProgress, BookstoreError } from './service.mjs'
 
 async function body(req) {
   const chunks = []; let size = 0
@@ -42,9 +42,19 @@ export async function handleBookstore(req, res, config, route) {
       }
       json(res, 200, { received: true }); return
     }
-    if (!['checkout', 'download', 'purchases'].includes(route)) throw new BookstoreError(404, 'Bookstore endpoint not found.')
-    if ((route === 'purchases' && req.method !== 'GET') || (route !== 'purchases' && req.method !== 'POST')) throw new BookstoreError(405, 'Method not allowed.')
+    if (!['checkout', 'download', 'purchases', 'library', 'playback', 'progress'].includes(route)) throw new BookstoreError(404, 'Bookstore endpoint not found.')
+    const readOnly = route === 'purchases' || route === 'library'
+    if (route === 'progress' ? !['GET', 'POST'].includes(req.method)
+      : ((readOnly && req.method !== 'GET') || (!readOnly && req.method !== 'POST'))) throw new BookstoreError(405, 'Method not allowed.')
     const user = await bookUser(config.db, req.headers.authorization)
+    if (route === 'library') {
+      const after = new URL(req.url || '/', 'https://checkout.aiconfidenceacademy.org').searchParams.get('after')
+      json(res, 200, await bookLibrary(config, user, after)); return
+    }
+    if (route === 'progress' && req.method === 'GET') {
+      const editionId = new URL(req.url || '/', 'https://checkout.aiconfidenceacademy.org').searchParams.get('editionId')
+      json(res, 200, await bookProgress(config, user, editionId)); return
+    }
     if (route === 'purchases') {
       const records = await config.db.from('aca_book_orders').select('id,edition_id,status,amount,currency,created_at').eq('user_id', user.id).eq('livemode', config.livemode).order('created_at', { ascending: false }).limit(100)
       if (records.error) throw new BookstoreError(503, 'Purchase history is temporarily unavailable.')
@@ -52,9 +62,13 @@ export async function handleBookstore(req, res, config, route) {
     }
     let input
     try { input = JSON.parse((await body(req)).toString('utf8')) } catch(e) { if(e instanceof BookstoreError) throw e; throw new BookstoreError(400, 'Invalid request.') }
-    const data = route === 'checkout' ? await createBookCheckout(config,user,input?.editionId) : await bookDownload(config,user,input?.fileId)
+    const data = route === 'checkout' ? await createBookCheckout(config,user,input?.editionId)
+      : route === 'playback' ? await bookPlayback(config,user,input?.fileId)
+      : route === 'progress' ? await saveBookProgress(config,user,input)
+      : await bookDownload(config,user,input?.fileId)
     json(res, 200, data)
   } catch(error) {
     json(res, error instanceof BookstoreError ? error.status : 503, { error: error instanceof BookstoreError ? error.message : 'The bookstore is temporarily unavailable.' })
   }
 }
+

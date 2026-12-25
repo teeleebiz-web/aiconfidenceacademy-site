@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
-import { bookUser, bookDownload, createBookCheckout, fulfillBookSession } from './service.mjs'
+import { bookUser, bookDownload, bookLibrary, bookPlayback, bookProgress, saveBookProgress, createBookCheckout, fulfillBookSession } from './service.mjs'
 import { handleBookstore } from './http.mjs'
 
 const editionId='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'
@@ -13,7 +13,7 @@ function dbFake(rows={}) {
     auth:{getUser:async()=>({data:{user}})},
     from(table) {
       const filters={};let write
-      const q={select(){return q},eq(k,v){filters[k]=v;return q},limit(){return q},order(){return q},
+      const q={select(){return q},eq(k,v){filters[k]=v;return q},gt(k,v){filters[k+':gt']=v;return q},limit(){return q},order(){return q},
         insert(v){write=v;return q},update(v){write=v;return q},
         maybeSingle(){calls.push({table,filters,write});return Promise.resolve({data:rows[table]??null})},
         then(resolve,reject){calls.push({table,filters,write});return Promise.resolve({data:rows[table]??[]}).then(resolve,reject)}}
@@ -115,3 +115,114 @@ test('status verifies database access and keeps purchases closed',async()=>{
   await handleBookstore({method:'GET',headers:{}},res,{db},'status')
   assert.equal(status,503);assert.equal(body.error,'Bookstore database is temporarily unavailable.')
 })
+
+const chapter = {id:fileId,edition_id:editionId,object_path:'private/chapter.mp3',display_name:'Chapter 1',mime_type:'audio/mpeg',size_bytes:1024,position:1}
+const purchased = {
+  edition_id:editionId,
+  order:{user_id:user.id,edition_id:editionId,livemode:false,status:'paid'},
+  edition:{id:editionId,format:'audiobook',version:'1',title:{id:'title',slug:'fixture',title:'Fixture',author:'Fixture Author'},
+    files:[{...chapter,position:2,id:'cccccccc-cccc-4ccc-accc-cccccccccccc'},chapter]},
+}
+test('library returns safe, ordered chapter metadata only for verified paid entitlements',async()=>{
+  const db=dbFake({aca_book_access:[purchased,
+    {...purchased,order:{...purchased.order,user_id:'another'}},
+    {...purchased,order:{...purchased.order,livemode:true}},
+    {...purchased,order:{...purchased.order,status:'refunded'}},
+    {...purchased,order:{...purchased.order,edition_id:'wrong'}}]})
+  const result=await bookLibrary({db,livemode:false},user)
+  assert.equal(result.editions.length,1)
+  assert.deepEqual(result.editions[0].files.map(f=>f.position),[1,2])
+  assert.equal(result.editions[0].files[0].playable,true)
+  assert.equal(result.nextCursor,null)
+  assert.equal(JSON.stringify(result).includes('private/chapter.mp3'),false)
+  assert.equal(JSON.stringify(result).includes('user_id'),false)
+  const filters=db.calls.find(c=>c.table==='aca_book_access').filters
+  assert.deepEqual(filters,{user_id:user.id,livemode:false,status:'active','order.user_id':user.id,'order.livemode':false,'order.status':'paid'})
+  assert.equal(db.calls.some(c=>c.bucket),false)
+})
+test('empty library and malformed cursor are handled safely',async()=>{
+  const db=dbFake({aca_book_access:[]})
+  assert.deepEqual(await bookLibrary({db,livemode:false},user),{editions:[],nextCursor:null})
+  await assert.rejects(bookLibrary({db,livemode:false},user,'not-a-uuid'),{status:400})
+  await bookLibrary({db,livemode:false},user,editionId)
+  assert.equal(db.calls.at(-1).filters['edition_id:gt'],editionId)
+})
+test('audio playback uses the same paid grant and emits an inline expiring URL',async()=>{
+  const db=dbFake({aca_book_files:chapter,aca_book_access:{order_id:'order'},aca_book_orders:{status:'paid'},aca_book_editions:{id:editionId,format:'audiobook'}})
+  const playback=await bookPlayback({db,livemode:false},user,fileId)
+  assert.equal(playback.expiresIn,300)
+  assert.equal(playback.editionId,editionId)
+  assert.deepEqual(db.calls.find(c=>c.bucket),{bucket:'aca-bookstore-files',path:chapter.object_path,seconds:300,options:undefined})
+  assert.deepEqual(db.calls.find(c=>c.table==='aca_book_orders').filters,{id:'order',user_id:user.id,edition_id:editionId,livemode:false})
+})
+test('playback refuses other buyers, revoked access, refunded orders and non-audio files',async()=>{
+  for(const [rows,expected] of [
+    [{aca_book_files:chapter},403],
+    [{aca_book_files:chapter,aca_book_access:{order_id:'order'},aca_book_orders:{status:'refunded'}},403],
+    [{aca_book_files:{...chapter,mime_type:'application/pdf'},aca_book_access:{order_id:'order'},aca_book_orders:{status:'paid'},aca_book_editions:{format:'audiobook'}},409],
+    [{aca_book_files:chapter,aca_book_access:{order_id:'order'},aca_book_orders:{status:'paid'},aca_book_editions:{format:'ebook'}},409],
+  ]){
+    const db=dbFake(rows)
+    await assert.rejects(bookPlayback({db,livemode:false},user,fileId),{status:expected})
+    assert.equal(db.calls.some(c=>c.bucket),false)
+  }
+})
+test('library and playback routes deny anonymous requests and use no-cache responses',async()=>{
+  const db=dbFake({aca_book_access:[]})
+  let status,body,headers
+  const res={writeHead(s,h){status=s;headers=h},end(b){body=JSON.parse(b)}}
+  for(const [route,method] of [['library','GET'],['playback','POST']]){
+    const req=Readable.from(['{}']);req.method=method;req.headers={}
+    await handleBookstore(req,res,{db,livemode:false},route)
+    assert.equal(status,401)
+  }
+  await handleBookstore({method:'GET',headers:{authorization:'Bearer token'},url:'/api/bookstore/library'},res,{db,livemode:false},'library')
+  assert.equal(status,200);assert.deepEqual(body,{editions:[],nextCursor:null})
+  assert.equal(headers['Cache-Control'],'no-store')
+  await handleBookstore({method:'POST',headers:{authorization:'Bearer token'}},res,{db,livemode:false},'library')
+  assert.equal(status,405)
+})
+
+const audioRows = {aca_book_files:chapter,aca_book_access:{order_id:'order'},aca_book_orders:{status:'paid'},aca_book_editions:{id:editionId,format:'audiobook'}}
+test('saved progress is scoped to verified user, edition and environment',async()=>{
+  const db=dbFake({...audioRows,aca_book_progress:{file_id:fileId,position_seconds:724,revision:3,updated_at:'2026-12-25T00:00:00Z'}})
+  assert.deepEqual(await bookProgress({db,livemode:false},user,editionId),{progress:{fileId,positionSeconds:724,revision:3,updatedAt:'2026-12-25T00:00:00Z'}})
+  assert.deepEqual(db.calls.find(c=>c.table==='aca_book_progress').filters,{user_id:user.id,edition_id:editionId,livemode:false})
+  const empty=dbFake(audioRows)
+  assert.deepEqual(await bookProgress({db:empty,livemode:false},user,editionId),{progress:null})
+  const denied=dbFake()
+  await assert.rejects(bookProgress({db:denied,livemode:false},user,editionId),{status:403})
+  assert.equal(denied.calls.some(c=>c.table==='aca_book_progress'),false)
+})
+test('bookmark save derives identity from authenticated account and entitled file',async()=>{
+  const db=dbFake(audioRows);let called
+  db.rpc=async(name,args)=>{called={name,args};return {data:{status:'saved',progress:{file_id:fileId,position_seconds:18,revision:4,updated_at:'now'}}}}
+  const result=await saveBookProgress({db,livemode:false},user,{fileId,positionSeconds:18,expectedRevision:3,userId:'other',editionId:'wrong',livemode:true})
+  assert.deepEqual(called,{name:'aca_save_book_progress',args:{p_user_id:user.id,p_edition_id:editionId,p_livemode:false,p_file_id:fileId,p_position_seconds:18,p_expected_revision:3}})
+  assert.equal(result.progress.positionSeconds,18);assert.equal(result.progress.revision,4)
+})
+test('invalid, stale, and revoked bookmark writes never silently succeed',async()=>{
+  const db=dbFake(audioRows);const config={db,livemode:false}
+  for(const positionSeconds of [-1,1.1,Infinity,604801]) await assert.rejects(saveBookProgress(config,user,{fileId,positionSeconds,expectedRevision:0}),{status:400})
+  await assert.rejects(saveBookProgress(config,user,{fileId,positionSeconds:20,expectedRevision:-1}),{status:400})
+  assert.equal(db.calls.length,0)
+  db.rpc=async()=>({data:{status:'conflict'}})
+  await assert.rejects(saveBookProgress(config,user,{fileId,positionSeconds:20,expectedRevision:0}),{status:409})
+  db.rpc=async()=>({data:{status:'denied'}})
+  await assert.rejects(saveBookProgress(config,user,{fileId,positionSeconds:20,expectedRevision:0}),{status:403})
+})
+test('progress route enforces authorization and handles authenticated reads and saves',async()=>{
+  const db=dbFake(audioRows)
+  db.rpc=async()=>({data:{status:'saved',progress:{file_id:fileId,position_seconds:20,revision:1,updated_at:'now'}}})
+  let status,body
+  const res={writeHead(s){status=s},end(b){body=JSON.parse(b)}}
+  const config={db,livemode:false}
+  await handleBookstore({method:'GET',headers:{},url:'/api/bookstore/progress?editionId='+editionId},res,config,'progress')
+  assert.equal(status,401)
+  await handleBookstore({method:'GET',headers:{authorization:'Bearer token'},url:'/api/bookstore/progress?editionId='+editionId},res,config,'progress')
+  assert.equal(status,200);assert.equal(body.progress,null)
+  const req=Readable.from([JSON.stringify({fileId,positionSeconds:20,expectedRevision:0})]);req.method='POST';req.headers={authorization:'Bearer token'}
+  await handleBookstore(req,res,config,'progress')
+  assert.equal(status,200);assert.equal(body.progress.revision,1)
+})
+
