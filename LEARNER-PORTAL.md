@@ -1,3 +1,72 @@
+## Mandatory Academy completion evidence — December 28, 2026
+
+Terrence directs that **complete means complete**, including functional, premium delivery of the advertised service. Preserve the approved scope and prior evidence. The existing release record is the single source of truth. This gate tracks mandatory outcomes, not a new feature list. The source review confirmed unresolved Phase Two submission/review/credential workflow, bookstore integration, and protected production cutover. The Phase One lesson-completion trigger exists; verify the approved Phase One completion contract before final closure. Optional campaign metrics are not a blocker unless already approved as mandatory.
+
+Run `npm run check:release -- --candidate <exact-commit> --deployment <actual-production-deployment-id>` before any overall completion or launch-ready confirmation. The gate fails closed on absent, open, duplicate, missing, or stale evidence. The mandatory gate IDs must not be removed to obtain a pass. For each gate, record the genuine named evidence, verifier, verification date, exact candidate and deployment after checking the actual requirement. Earlier evidence may support unaffected checks but is not itself a newer release result. Green build, deployed page, or assistant assurance alone does not qualify. This is an evidence-integrity gate; it cannot independently attest that a claimed observation occurred. Never enter invented evidence. Production activation remains a separate Founder authorization; this development branch does not deploy.
+
+<!-- ACA_RELEASE_EVIDENCE_START -->
+```json
+{
+  "candidate": null,
+  "deployment": null,
+  "gates": [
+    {
+      "id": "candidate-build",
+      "status": "not-verified"
+    },
+    {
+      "id": "phase-one-learning-and-completion",
+      "status": "built"
+    },
+    {
+      "id": "phase-two-learning",
+      "status": "built"
+    },
+    {
+      "id": "phase-two-submission-review-credential",
+      "status": "open"
+    },
+    {
+      "id": "enrollment-payment-access",
+      "status": "built"
+    },
+    {
+      "id": "learner-privacy-and-role-isolation",
+      "status": "not-verified"
+    },
+    {
+      "id": "protected-production-content",
+      "status": "open"
+    },
+    {
+      "id": "bookstore-purchase-access-delivery-refunds",
+      "status": "development-only"
+    },
+    {
+      "id": "owner-operations",
+      "status": "built"
+    },
+    {
+      "id": "operational-email-and-support",
+      "status": "built"
+    },
+    {
+      "id": "database-media-recovery",
+      "status": "prior-evidence"
+    },
+    {
+      "id": "approved-content-pricing-and-release",
+      "status": "open"
+    },
+    {
+      "id": "production-critical-path",
+      "status": "not-verified"
+    }
+  ]
+}
+```
+<!-- ACA_RELEASE_EVIDENCE_END -->
+
 ## Bookstore integration preparation — December 28, 2026
 
 Terrence confirmed that the bookstore build was previously completed and authorized correction of any concrete remaining integration gap without pricing, publication or sales activation. The prior development head `4cdab6f9b36659311013fefce0d967839b20fe5f` already incorporates Performance and Growth & outreach alongside the actual owner Bookstore tab and customer reader. Do not rebuild these features. Main `144963762c56997a4a48bbdbe3375d9992554010` deliberately lacks the bookstore development release.
