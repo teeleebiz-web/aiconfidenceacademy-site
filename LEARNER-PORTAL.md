@@ -14,6 +14,16 @@ sales, pricing, delivery or publishing. The actual Bookstore tab remains on
 its protected development branch. No credentials, private records or live
 customer data are placed in source.
 
+Local targeted typecheck and 17 owner/route tests passed. GitHub Actions run
+`52209277029` verified the full source build and protected-output build in the
+`verify` job. The `retry-database` job passed. The tested portal-entry artifact
+has SHA-256 `d11ae5d205a3f8eeb1954a3ba7a929e4861176d4f9c4680d2cb73ed9dbf1233f`.
+The six new hash-named JavaScript chunks were taken from that exact artifact;
+existing entry HTML uses the tested new hash. Shared App, LearnerEntry and
+ControlCenterEntry bundles differ only in generated import references (apart
+from trailing newline in the content API). No approved learning content or
+learner behavior was edited. Older generated chunks remain for rollback.
+
 Acceptance: the protected owner route and navigation must remain unchanged;
 the new read-only views must display server totals separately from paginated
 rows, preserve phase and collection filtering, accurately identify missing
