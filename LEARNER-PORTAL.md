@@ -1,3 +1,35 @@
+## Owner control center — performance and growth, December 28, 2026
+
+Terrence authorized bringing the existing owner workspace up to date. The
+Performance and Growth & outreach views reuse the authenticated
+`aca_control_snapshot` endpoint and existing owner navigation, with no
+database/schema, payment, enrollment, curriculum, access or automation change.
+Performance totals come from the complete filtered summary; recent progress is
+explicitly limited to the 25 newest matching enrollments. Operational reads
+exclude sandbox and labeled fixture records by default. Growth newsletter
+records are Academy-wide; campaign traffic, attribution, reach and spend are
+not connected and no conversion figures are fabricated. The December 25
+bookstore development checkpoint is dated and does not enable customer access,
+sales, pricing, delivery or publishing. The actual Bookstore tab remains on
+its protected development branch. No credentials, private records or live
+customer data are placed in source.
+
+Local targeted typecheck and 17 owner/route tests passed. GitHub Actions run
+`52209277029` verified the full source build and protected-output build in the
+`verify` job. The `retry-database` job passed. The tested portal-entry artifact
+has SHA-256 `d11ae5d205a3f8eeb1954a3ba7a929e4861176d4f9c4680d2cb73ed9dbf1233f`.
+The six new hash-named JavaScript chunks were taken from that exact artifact;
+existing entry HTML uses the tested new hash. Shared App, LearnerEntry and
+ControlCenterEntry bundles differ only in generated import references (apart
+from trailing newline in the content API). No approved learning content or
+learner behavior was edited. Older generated chunks remain for rollback.
+
+Acceptance: the protected owner route and navigation must remain unchanged;
+the new read-only views must display server totals separately from paginated
+rows, preserve phase and collection filtering, accurately identify missing
+campaign data, and issue no write calls. Test against existing owner test
+fixtures. Authenticated live owner verification remains a separate release gate.
+
 ## Explore AI founder video framing — November 26, 2026
 
 Terrence requested that the Explore AI founder video match Enrollment’s framed,
