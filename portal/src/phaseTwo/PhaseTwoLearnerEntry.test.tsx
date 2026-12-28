@@ -4,6 +4,7 @@ import { PhaseTwoLearnerEntry } from './PhaseTwoLearnerEntry'
 
 const api = vi.hoisted(() => ({
   getSession: vi.fn(),
+  submissionEnrollment: vi.fn(),
   onAuthStateChange: vi.fn(),
   signInWithOtp: vi.fn(),
   signInWithPassword: vi.fn(),
@@ -31,6 +32,8 @@ vi.mock('../components/SignIn', () => ({
     </section>
   ),
 }))
+vi.mock('./phaseTwoSubmissionApi',()=>({loadSubmissionEnrollment:api.submissionEnrollment}))
+vi.mock('./PhaseTwoSubmissionPanel',()=>({PhaseTwoSubmissionPanel:({enrollmentId}:{enrollmentId:string})=><section>Administrative record {enrollmentId}</section>}))
 vi.mock('./PhaseTwoLearnerHome', () => ({
   PhaseTwoLearnerHome: ({ enrollmentId }: { enrollmentId: string }) => (
     <section><h1>Phase Two learner home</h1><p>Enrollment {enrollmentId}</p></section>
@@ -39,6 +42,7 @@ vi.mock('./PhaseTwoLearnerHome', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  api.submissionEnrollment.mockResolvedValue(null)
   api.getSession.mockResolvedValue({ data: { session: { user: { id: 'learner-a' } } } })
   api.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe() {} } } })
   api.signInWithOtp.mockResolvedValue({ error: null })
@@ -130,4 +134,8 @@ describe('isolated Phase Two enrollment entry', () => {
     expect(await screen.findByRole('heading', { name: 'Phase Two learner home' })).toBeTruthy()
     expect(screen.getByText('Enrollment enrollment-verified')).toBeTruthy()
   })
+})
+
+it('keeps the administrative submission record accessible without reopening completed or expired lessons',async()=>{
+ api.courseResult.mockResolvedValue({data:{id:'phase-two-course',status:'published'},error:null});api.enrollmentResult.mockResolvedValue({data:null,error:null});api.submissionEnrollment.mockResolvedValue('completed-enrollment');render(<PhaseTwoLearnerEntry/>);expect(await screen.findByText('Administrative record completed-enrollment')).toBeTruthy();expect(screen.queryByRole('heading',{name:'Phase Two learner home'})).toBeNull()
 })

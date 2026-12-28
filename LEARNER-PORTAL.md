@@ -24,7 +24,7 @@ Run `npm run check:release -- --candidate <exact-commit> --deployment <actual-pr
     },
     {
       "id": "phase-two-submission-review-credential",
-      "status": "open"
+      "status": "development-only"
     },
     {
       "id": "enrollment-payment-access",
@@ -66,6 +66,14 @@ Run `npm run check:release -- --candidate <exact-commit> --deployment <actual-pr
 }
 ```
 <!-- ACA_RELEASE_EVIDENCE_END -->
+
+## Phase Two submission and credential development — December 28, 2026
+
+Terrence authorized the completion gate and the missing administrative workflow, not production publication. Base development checkpoint 8f0d68ae10054bb919d092228c98b99069e516bb. The new learner panel is independent of lesson access; an existing submission or eligible closeout can be opened even when the learning route is unavailable. Draft reservation, private immutable upload, explicit finalized receipt, revision history, reviewer decision and credential record are separate transactions. The original Project Record is retained and the actual version is bound to the received package. The owner-only Submissions & credentials view uses the existing authenticated curriculum reviewer allowlist; the same learner cannot approve their own credential. No AI credential decision, automatic grade, curriculum alteration or enrollment reopening. Original initial Sunday deadline uses the existing server calendar; a specific human revision request can allow an administrative resubmission after expiry without opening lessons. Credential approval requires required coursework completion and eligible enrollment, plus the human review rationale and governing rubric reference.
+
+Files: up to five retained files, 25 MiB per file (PDF, DOCX, ZIP, PNG/JPEG or text); stable reserved object keys, no overwrite or delete on authenticated storage, incomplete uploads never create receipts, repeat finalization returns the same receipt. Draft removal retains the inaccessible object for protected operational cleanup, capped at ten reservations per attempt. Review/download is restricted to the submitted record's learner or authorized reviewer. Existing private recovery enumerates all private buckets; confirm capacity and recovery for the additional bucket before activation. The reviewer records the governing rubric reference and explicit human decision; no numerical rubric, official certificate wording, or public credential verification policy is invented. Exact approved credential package requirements and actual issuance/recovery remain release verification items.
+
+Evidence: 9 targeted component/API tests and TypeScript typecheck passed using existing installed package versions. Current edited Phase Two entry/home source passed 17 additional local fixture tests using compatible earlier adjacent portal modules. These are not a full current-source build or live preview. The added PostgreSQL test uses a disposable localhost database, actual roles and RLS, checks incomplete uploads, immutable receipt, other-account denial, reviewer-only decision, coursework completion, revision after expiry and stable credential. It is wired to the existing CI workflow; database execution is pending. The protected branch is allowed to run this CI workflow only; Vercel remains disabled for aca-agent branches. No production migration, live learner, payment, pricing or publishing action. After CI, verify against the authorized protected environment and complete the final credential contract and accept the candidate before activation. Keep the release evidence gate blocked until every mandatory condition is verified.
 
 ## Bookstore integration preparation — December 28, 2026
 

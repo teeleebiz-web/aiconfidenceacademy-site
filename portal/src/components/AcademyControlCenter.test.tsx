@@ -2,6 +2,7 @@ import {render,screen,waitFor,within} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {AcademyControlCenter} from './AcademyControlCenter'
 import type {Snapshot} from './controlTypes'
+vi.mock('../phaseTwo/PhaseTwoSubmissionAdmin',()=>({PhaseTwoSubmissionAdmin:()=> <section>Protected submission review queue</section>}))
 const courseId='00000000-0000-4000-8000-000000000001'
 const id='00000000-0000-4000-8000-000000000002'
 const snapshot={updated_at:'2026-10-16T06:00:00Z',enrollments:[{id,learner_id:id,course_id:courseId,phase_number:1,course_title:'Phase One',status:'active',effective_access:'active',course_status:'published',email:'learner@example.com',display_name:'Learner One',first_name:'Learner',account_status:'active',enrollment_type:'trial',payment_mode:'unrecorded',record_label:null,enrolled_at:'2026-10-16T00:00:00Z',starts_at:null,access_expires_at:'2026-12-01T00:00:00Z',onboarding_completed_at:null,last_sign_in_at:null,invited_at:null,last_lesson:null,last_learning_activity:null,updated_at:'2026-10-16T06:00:00Z',lessons_completed:0,total_lessons:36,payment:{kind:'direct',status:'no payment record',paid:0,total:0,currency:'usd',completed:null,next_due_at:null,next_amount:null,grace_until:null,reminder_sent_for_due_at:null}}],summary:{enrollments:1,active:1,trials:1,paused:0,live_collected_usd:0,upcoming:0,overdue:0,unclassified:0},courses:[{id:courseId,phase_number:1,title:'AI Confidence Academy Phase One: AI Foundations',status:'published',updated_at:'2026-10-16T00:00:00Z',default_access_days:90}],journeys:[],lessons:[],emails:[],payments:[],refunds:[],trials:[],cohorts:[],feedback:[],activity:[],automations:[],newsletter:{subscribers:0,sync_issues:0,editions:[]},configuration:{database:'connected',payments:true,email:true,emailTracking:true,paymentTracking:true,scheduler:true},request_duration_ms:20} satisfies Snapshot
@@ -106,3 +107,5 @@ it('shows server totals rather than counting only the latest enrollment page, an
  expect(screen.getByRole('heading',{name:'Bookstore and audiobook launch checkpoint'})).toBeTruthy()
  expect(fetcher.mock.calls.every(([,o])=>o.method!=='POST')).toBe(true)
 })
+
+it('opens the submissions and credentials owner section',async()=>{const user=userEvent.setup();vi.stubGlobal('fetch',vi.fn(async()=>response(snapshot)));render(<AcademyControlCenter accessToken="owner-token"/>);await screen.findByRole('heading',{name:'Phase operations'});await user.click(within(screen.getByRole('navigation',{name:'Academy administration'})).getByRole('button',{name:'Submissions & credentials'}));expect(await screen.findByText('Protected submission review queue')).toBeTruthy()})

@@ -16,6 +16,7 @@ vi.mock('./phaseTwoLearnerApi', () => ({
   loadPhaseTwoOutline: api.outline,
   openPhaseTwoLesson: api.open,
 }))
+vi.mock('./PhaseTwoSubmissionPanel',()=>({PhaseTwoSubmissionPanel:({enrollmentId}:{enrollmentId:string})=><section>Final submission record {enrollmentId}</section>}))
 vi.mock('./PhaseTwoProjectWorkspace', () => ({
   PhaseTwoProjectWorkspace: ({ enrollmentId }: { enrollmentId: string }) => (
     <section>Protected continuing project for {enrollmentId}</section>
@@ -171,3 +172,5 @@ it('starts each selected view at the top without opening a lesson', async () => 
   expect(api.open).not.toHaveBeenCalled()
   scroll.mockRestore()
 })
+
+it('opens the independent final-submission panel without opening a lesson',async()=>{ const user=userEvent.setup();render(<PhaseTwoLearnerHome enrollmentId="enrollment-1"/>);await user.click(await screen.findByRole('button',{name:'Final submission & credential'}));expect(await screen.findByText('Final submission record enrollment-1')).toBeTruthy() })

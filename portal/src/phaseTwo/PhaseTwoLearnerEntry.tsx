@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { SignIn } from '../components/SignIn'
+import { PhaseTwoSubmissionPanel } from './PhaseTwoSubmissionPanel'
+import { loadSubmissionEnrollment } from './phaseTwoSubmissionApi'
 import { PhaseTwoLearnerHome } from './PhaseTwoLearnerHome'
 import './phaseTwoLearnerEntry.css'
 
 const phaseTwoCourseCode = 'phase-two-ai-professional-builder'
 
-type AccessStatus = 'loading' | 'sign-in' | 'not-released' | 'not-enrolled' | 'active' | 'error'
+type AccessStatus = 'loading' | 'sign-in' | 'not-released' | 'not-enrolled' | 'active' | 'submission-only' | 'error'
 
 /**
  * Phase Two-only learner entry gate. The course must be explicitly published
@@ -57,6 +59,11 @@ export function PhaseTwoLearnerEntry() {
     }
 
     let cancelled = false
+    const submissionOnly = async (otherwise: AccessStatus) => {
+      const id = await loadSubmissionEnrollment()
+      if (cancelled) return
+      setEnrollmentId(id); setState(id ? 'submission-only' : otherwise)
+    }
     const loadScopedEnrollment = async () => {
       setState('loading')
       setEnrollmentId(null)
@@ -73,7 +80,7 @@ export function PhaseTwoLearnerEntry() {
         return
       }
       if (!course.data) {
-        setState('not-released')
+        await submissionOnly('not-released')
         return
       }
 
@@ -98,7 +105,7 @@ export function PhaseTwoLearnerEntry() {
         (!enrollment.access_expires_at || Date.parse(enrollment.access_expires_at) > now)
 
       if (!eligible) {
-        setState('not-enrolled')
+        await submissionOnly('not-enrolled')
         return
       }
 
@@ -115,6 +122,7 @@ export function PhaseTwoLearnerEntry() {
   if (state === 'active' && enrollmentId) {
     return <PhaseTwoLearnerHome enrollmentId={enrollmentId} />
   }
+  if (state === 'submission-only' && enrollmentId) return <main className="phase-two-learner"><header><p className="eyebrow">AI Confidence Academy · Phase Two</p><h1>Final submission &amp; credential</h1><p>Your lesson access is separate from your administrative review record.</p></header><PhaseTwoSubmissionPanel key={enrollmentId} enrollmentId={enrollmentId} /></main>
   if (state === 'sign-in') {
     return <SignIn
       onRequestLink={async email => {

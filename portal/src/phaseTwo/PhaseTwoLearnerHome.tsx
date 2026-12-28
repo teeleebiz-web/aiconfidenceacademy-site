@@ -4,6 +4,7 @@ import {
   type PhaseTwoLessonOutline, type PhaseTwoOpenedLesson,
 } from './phaseTwoLearnerApi'
 import { PhaseTwoProjectWorkspace } from './PhaseTwoProjectWorkspace'
+import { PhaseTwoSubmissionPanel } from './PhaseTwoSubmissionPanel'
 import { PhaseTwoWorkbook } from './PhaseTwoWorkbook'
 import { PhaseTwoOrientation } from './PhaseTwoOrientation'
 import { LessonStudySession } from '../components/LessonStudySession'
@@ -12,7 +13,7 @@ import { validProducedLesson } from './PhaseTwoProducedLessonReview'
 import './phaseTwoLearnerHome.css'
 import { usePageStart } from '../lib/usePageStart'
 
-type View = 'overview' | 'lesson' | 'project' | 'workbook'
+type View = 'overview' | 'lesson' | 'project' | 'workbook' | 'submission'
 const sections = [
   { key: 'teaching', heading: 'Build the idea' },
   { key: 'worked_case', heading: 'Worked case' },
@@ -171,12 +172,13 @@ export function PhaseTwoLearnerHome({ enrollmentId }: { enrollmentId: string }) 
             onClick={() => { setView('project'); setOpened(null) }}>My Project Record</button>
           <button type="button" aria-pressed={view === 'workbook'}
             onClick={() => { setWorkbookJourney(1); setWorkbookSource(null); setOpened(null); setView('workbook') }}>My Workbooks</button>
+          <button type="button" aria-pressed={view === 'submission'} onClick={() => { setView('submission'); setOpened(null) }}>Final submission &amp; credential</button>
         </div>
       </header>
 
-      {error ? <p role="alert" className="p2-learner-notice">{error}</p> : null}
+      {error && view !== 'submission' ? <p role="alert" className="p2-learner-notice">{error}</p> : null}
       {status === 'loading' ? <p role="status">Loading your learning schedule…</p> : null}
-      {status === 'error' ? <p role="status">Learner access is not yet available.</p> : null}
+      {status === 'error' && view !== 'submission' ? <p role="status">Learner access is not yet available.</p> : null}
 
       {status === 'ready' && view === 'overview' ? (
         <>
@@ -255,6 +257,7 @@ export function PhaseTwoLearnerHome({ enrollmentId }: { enrollmentId: string }) 
         </LessonStudySession>
       ) : null}
 
+      {view === 'submission' ? <PhaseTwoSubmissionPanel key={enrollmentId} enrollmentId={enrollmentId} /> : null}
       {status === 'ready' && view === 'project' ? <PhaseTwoProjectWorkspace enrollmentId={enrollmentId} /> : null}
       {status === 'ready' && view === 'workbook' ? <>
         <PhaseTwoWorkbook enrollmentId={enrollmentId} journey={workbookJourney}

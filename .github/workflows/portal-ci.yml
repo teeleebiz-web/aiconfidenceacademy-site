@@ -21,6 +21,7 @@ on:
   push:
     branches:
       - main
+      - aca-agent/bookstore-customer-access-20261225
     paths:
       - 'portal/**'
       - 'academy/**'
@@ -75,6 +76,8 @@ jobs:
         run: bash operations/support-code-db-check.sh
       - name: Verify daily backup claim races and installment alert recovery
         run: bash operations/schedule-recovery-db-check.sh
+      - name: Verify Phase Two private submission, immutable receipt, revision and credential roles
+        run: bash operations/phase-two-submission-db-check.sh
   code-isolation:
     runs-on: ubuntu-latest
     timeout-minutes: 15
