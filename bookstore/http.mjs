@@ -47,7 +47,10 @@ export async function handleBookstore(req, res, config, route) {
       if (probe.error) throw new BookstoreError(503, 'Bookstore database is temporarily unavailable.')
       json(res, 200, { store: 'ACA Bookstore', salesEnabled: Boolean(config.salesEnabled && config.stripe && config.webhookSecret), status: 'preparing_editions' }); return
     }
-    if (route === 'delivery-worker' && req.method === 'POST') {
+    // The hosting scheduler sends GET; preserve the existing protected POST
+    // worker for controlled dispatch. Both methods require the same secret,
+    // explicit delivery enablement and live environment before touching data.
+    if (route === 'delivery-worker' && ['GET','POST'].includes(req.method)) {
       requireDeliveryWorker(config,req.headers.authorization)
       json(res,200,await dispatchBookEmails(config));return
     }

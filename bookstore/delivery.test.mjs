@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {refundBookCharge,requireDeliveryWorker,dispatchBookEmails,bookAccessRecovery} from './delivery.mjs'
+import {handleBookstore} from './http.mjs'
 const id='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'
 const charge={livemode:false,refunded:true,amount:100,amount_refunded:100,currency:'usd',payment_intent:{id:'pi_fixture',livemode:false,metadata:{aca_book_order:id}}}
 function config(overrides={}){
@@ -24,6 +25,27 @@ test('email dispatch requires separate enablement, worker auth and live environm
    await assert.rejects(dispatchBookEmails(c),{status:503})
  }
  assert.throws(()=>requireDeliveryWorker({cronSecret:'secret',deliveryEnabled:false},'Bearer secret'),{status:503})
+})
+test('scheduled GET and existing POST delivery requests use the same protected worker',async()=>{
+ const calls=[]
+ const c={cronSecret:'fixture-only',deliveryEnabled:true,livemode:true,resend:{},db:{rpc:async(name,args)=>{calls.push([name,args]);return {data:null}}}}
+ async function invoke(method,authorization,overrides={}){
+  let status,body,headers
+  const res={writeHead(s,h){status=s;headers=h},end(value){body=JSON.parse(value)}}
+  await handleBookstore({method,headers:{authorization}},res,{...c,...overrides},'delivery-worker')
+  assert.equal(headers['Cache-Control'],'no-store')
+  return {status,body}
+ }
+ for(const method of ['GET','POST']){
+  assert.equal((await invoke(method,'Bearer wrong')).status,401)
+  assert.equal((await invoke(method,'Bearer fixture-only',{deliveryEnabled:false})).status,503)
+  assert.equal((await invoke(method,'Bearer fixture-only',{livemode:false})).status,503)
+  assert.equal(calls.length,method==='GET'?0:1)
+  assert.deepEqual(await invoke(method,'Bearer fixture-only'),{status:200,body:{sent:0,failed:0}})
+ }
+ assert.deepEqual(calls,[['aca_claim_book_email',{p_livemode:true}],['aca_claim_book_email',{p_livemode:true}]])
+ assert.equal((await invoke('DELETE','Bearer fixture-only')).status,404)
+ assert.equal(calls.length,2)
 })
 test('dispatch uses idempotency key and records provider result without exposing signed files',async()=>{
  const calls=[],item={id,leaseId:'lease',orderId:'order',recipient:'fixture@example.invalid'}

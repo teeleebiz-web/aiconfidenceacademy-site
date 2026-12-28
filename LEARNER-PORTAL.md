@@ -1,3 +1,9 @@
+## Bookstore integration preparation — December 28, 2026
+
+Terrence confirmed that the bookstore build was previously completed and authorized correction of any concrete remaining integration gap without pricing, publication or sales activation. The prior development head `4cdab6f9b36659311013fefce0d967839b20fe5f` already incorporates Performance and Growth & outreach alongside the actual owner Bookstore tab and customer reader. Do not rebuild these features. Main `144963762c56997a4a48bbdbe3375d9992554010` deliberately lacks the bookstore development release.
+
+The one additional construction gap is hosting-scheduler compatibility: the existing protected delivery-worker route accepted only POST, while the existing Vercel scheduler issues GET. Both methods now use the same worker secret, separate delivery enablement, Resend configuration and live-mode gate with no-cache responses. A new isolated HTTP fixture reproduced the pre-change 404 instead of 401. The corrected exact source passed 35 bookstore backend fixture tests and Node syntax checks. Denied, disabled, non-live and wrong-method requests perform no outbox claims; authorized GET and POST share the same leased worker. No real database, provider, payment or account was touched. The activation sequence is in bookstore/README.md; no schedule, migration, provider configuration, pricing, edition, public deployment or main merge is authorized or performed here.
+
 ## Owner control center — performance and growth, December 28, 2026
 
 Terrence authorized bringing the existing owner workspace up to date. The
