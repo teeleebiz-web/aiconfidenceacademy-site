@@ -9,6 +9,7 @@
   "scripts": {
     "build:academy": "vite build --config academy/vite.config.ts && node academy/prepare-site.mjs",
     "build:content": "node content/build-public-hub.mjs && node content/build-resources.mjs",
+    "prebuild:site": "node operations/preview-isolation.mjs",
     "build:site": "npm run build && npm run build:academy",
     "start:academy": "node academy/server.mjs",
     "test:academy": "node --test academy/phase-two-introductions.test.mjs academy/learner-media.test.mjs academy/phase-two-media.test.mjs academy/phase-two-lesson-1-1-acceptance.test.mjs academy/server.test.mjs academy/public-preview.test.mjs academy/public-site.test.mjs academy/workbook/*.test.mjs academy/enrollment/*.test.mjs academy/email/*.test.mjs academy/support/*.test.mjs",
@@ -40,3 +41,4 @@
     "wrangler": "4.153.0"
   }
 }
+
