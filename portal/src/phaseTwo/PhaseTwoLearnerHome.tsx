@@ -38,7 +38,7 @@ export function PhaseTwoLearnerHome({ enrollmentId }: { enrollmentId: string }) 
   const [workbookJourney, setWorkbookJourney] = useState(1)
   const [workbookSource, setWorkbookSource] = useState<string | null>(null)
 
-  usePageStart(status === 'ready' ? `phase-two:${view}:${view === 'workbook' ? workbookJourney : opened?.page_id || ''}` : null)
+  usePageStart(status === 'ready' || view === 'submission' ? `phase-two:${view}:${view === 'workbook' ? workbookJourney : opened?.page_id || ''}` : null)
 
   useEffect(() => {
     let alive = true
@@ -154,6 +154,7 @@ export function PhaseTwoLearnerHome({ enrollmentId }: { enrollmentId: string }) 
       enrollmentId={enrollmentId}
       onBackToLessons={() => { setOpened(null); setView('overview') }}
       onOpenProject={() => { setOpened(null); setView('project') }}
+      onOpenSubmission={() => { setOpened(null); setView('submission') }}
       onOpenWorkbook={() => { setWorkbookJourney(journeyNumber); setWorkbookSource(opened.page_id); setView('workbook') }}
     /></LessonStudySession>
   }

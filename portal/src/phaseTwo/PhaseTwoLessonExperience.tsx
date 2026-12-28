@@ -19,6 +19,7 @@ type PhaseTwoLessonExperienceProps = {
   onOpenProject?: () => void
   onOpenWorkbook?: () => void
   onBackToLessons?: () => void
+  onOpenSubmission?: () => void
   remainingSeconds?: number
   enrollmentId?: string
   introAudio?: { url: string; transcript: string }
@@ -50,6 +51,7 @@ function PhaseTwoLessonBody({
   onOpenProject,
   onOpenWorkbook,
   onBackToLessons,
+  onOpenSubmission,
   remainingSeconds,
   enrollmentId,
   introAudio,
@@ -153,9 +155,10 @@ function PhaseTwoLessonBody({
       </header>
 
       <main id="p2-lesson-main" className="p2-learner-experience-main" tabIndex={-1}>
-        {(onBackToLessons || remainingSeconds !== undefined) && (
+        {(onBackToLessons || (pageId === '6.6' && enrollmentId && onOpenSubmission) || remainingSeconds !== undefined) && (
           <div className="p2-learner-experience-controls">
             {onBackToLessons && <button type="button" onClick={onBackToLessons}>Your lessons</button>}
+            {pageId === '6.6' && enrollmentId && onOpenSubmission && <button type="button" onClick={onOpenSubmission}>Final submission &amp; credential</button>}
             {remainingSeconds !== undefined && <p role="timer" aria-live="off">Time remaining: {Math.floor(Math.max(0,remainingSeconds)/60)} min</p>}
           </div>
         )}

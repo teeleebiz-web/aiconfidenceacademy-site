@@ -251,3 +251,7 @@ describe('Phase Two learner lesson presentation', () => {
     } finally { vi.unstubAllGlobals() }
   })
 })
+
+it('links the actual final lesson to submission administration only for an enrolled learner',async()=>{
+ const user=userEvent.setup(),open=vi.fn();const common={lessonTitle:'Portfolio closeout',journeyTitle:'Journey Six',purpose:'Closeout',medium:'video' as const,production:lessonProduction,onOpenSubmission:open};const {rerender}=render(<PhaseTwoLessonExperience {...common} pageId="6.6"/>);expect(screen.queryByRole('button',{name:'Final submission & credential'})).toBeNull();rerender(<PhaseTwoLessonExperience {...common} pageId="6.6" enrollmentId="fixture"/>);await user.click(screen.getByRole('button',{name:'Final submission & credential'}));expect(open).toHaveBeenCalledOnce();rerender(<PhaseTwoLessonExperience {...common} pageId="6.5" enrollmentId="fixture"/>);expect(screen.queryByRole('button',{name:'Final submission & credential'})).toBeNull()
+})
