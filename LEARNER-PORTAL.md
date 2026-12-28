@@ -1,3 +1,25 @@
+## Owner control center — performance and growth, December 28, 2026
+
+Terrence authorized bringing the existing owner workspace up to date. The
+Performance and Growth & outreach views reuse the authenticated
+`aca_control_snapshot` endpoint and existing owner navigation, with no
+database/schema, payment, enrollment, curriculum, access or automation change.
+Performance totals come from the complete filtered summary; recent progress is
+explicitly limited to the 25 newest matching enrollments. Operational reads
+exclude sandbox and labeled fixture records by default. Growth newsletter
+records are Academy-wide; campaign traffic, attribution, reach and spend are
+not connected and no conversion figures are fabricated. The December 25
+bookstore development checkpoint is dated and does not enable customer access,
+sales, pricing, delivery or publishing. The actual Bookstore tab remains on
+its protected development branch. No credentials, private records or live
+customer data are placed in source.
+
+Acceptance: the protected owner route and navigation must remain unchanged;
+the new read-only views must display server totals separately from paginated
+rows, preserve phase and collection filtering, accurately identify missing
+campaign data, and issue no write calls. Test against existing owner test
+fixtures. Authenticated live owner verification remains a separate release gate.
+
 ## Explore AI founder video framing — November 26, 2026
 
 Terrence requested that the Explore AI founder video match Enrollment’s framed,
