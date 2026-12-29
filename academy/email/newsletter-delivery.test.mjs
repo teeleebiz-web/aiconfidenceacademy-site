@@ -62,3 +62,13 @@ test('optional update opt-out does not gate portal, lesson, or payment notices',
   }
   assert.equal(sent,3)
 })
+
+test('retired edition preserves its original recorded draft without provider or database writes',async()=>{
+  const row={week:'2026-11-23:Books & Resources',status:'retired',dispatch_state:'retired',items:[item],broadcast_id:'historical-draft',submitted_at:null,last_error:'Original reconciliation warning'}
+  const before=structuredClone(row)
+  const config={db:{from:()=>assert.fail('retired edition must not write')},resend:{broadcasts:{
+    create:()=>assert.fail('retired edition must not create'),get:()=>assert.fail('retired edition must not fetch'),send:()=>assert.fail('retired edition must not send'),
+  }}}
+  assert.deepEqual(await dispatchEdition(config,row,settings),{retired:true})
+  assert.deepEqual(row,before)
+})

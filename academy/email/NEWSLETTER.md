@@ -10,6 +10,12 @@ The existing daily maintenance at 18:00 UTC synchronizes optional subscribers an
 
 Original weekly editions remain in place. `aca_newsletter_interest_editions` holds a durable broadcast record per week/category using the established dispatch state machine. A retry cannot blindly recreate an uncertain broadcast or resend a recorded submission. Native provider topic/global opt-outs are respected. Each category is enabled from explicit signup selection once; routine sync never re-enables a previously activated topic after a native opt-out. The welcome unsubscribe link stops all optional ACA updates.
 
+## Retiring an expired, unsent edition
+
+A retired weekly edition and all its unsent category rows are terminal historical records, not sent messages. Deploy the compatible reader (which excludes retired weeks from the queue) before applying `newsletter-retirement-schema.sql`. Retirement is manual and only after the exact provider broadcast is confirmed to be a draft with no sent recipients, all category records are inventoried, and the owner authorizes the action. Retire the parent and its categories atomically; preserve the item payload, historical provider ID, original reconciliation warning and creation record, and record the reason and time. Never reset an uncertain send to ready merely to suppress a warning. A retired category with a non-retired parent is held for review rather than sent or falsely marked submitted.
+
+The narrowly guarded `newsletter-retire-20261123.sql` addresses the November 23 Books & Resources edition only. It does not modify subscribers, provider credentials, delivery settings, other editions, alert history, or the Resend draft. The scheduled job continues to process newer eligible editions; the next scheduled run should report no new edition when none are eligible. Do not rewrite old run history or send a test broadcast to the subscriber segment.
+
 ## Boundaries
 
 Payment notices, lesson releases, and enrollment invitations retain their existing sender, credentials, records, and tests. Optional preferences do not control those transactional messages. RLS protects both optional subscription and edition tables; only server credentials can access them.

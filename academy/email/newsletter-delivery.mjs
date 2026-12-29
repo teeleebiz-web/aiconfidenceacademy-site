@@ -6,6 +6,8 @@ const pause = config => config.testMode ? Promise.resolve() : new Promise(resolv
 // Each edition has one provider broadcast. Uncertain creation is held for review,
 // never blindly recreated; uncertainty after sending is checked against that ID.
 export async function dispatchEdition(config, edition, settings) {
+  // A retired edition is an immutable, unsent historical record. Never contact the provider.
+  if(edition.status==='retired' || edition.dispatch_state==='retired') return {retired:true}
   if(!settings.delivery_enabled) return {held:'delivery_not_enabled'}
   if(!settings.mailing_address?.trim()) return {held:'mailing_address_required'}
   if(!settings.topic_id || !settings.segment_id) return {held:'recipient_group_required'}
@@ -61,7 +63,7 @@ export async function dispatchReadyEditions(config,settings,currentWeek) {
   if(pending.length) return {held:'subscriber_preferences_pending'}
   const active=checked(await config.db.from('aca_update_subscriptions').select('email').eq('status','active').limit(1))
   if(!active.length) return {held:'no_opted_in_subscribers'}
-  const editions=checked(await config.db.from(config.newsletterTable || 'aca_newsletter_editions').select('*').lt('week',currentWeek).neq('status','sent').order('week',{ascending:true}).limit(1))
+  const editions=checked(await config.db.from(config.newsletterTable || 'aca_newsletter_editions').select('*').lt('week',currentWeek).neq('status','sent').neq('status','retired').order('week',{ascending:true}).limit(1))
   if(!editions.length) return {held:'no_new_edition'}
   const parent=editions[0]
   const outcomes={}
@@ -75,6 +77,8 @@ export async function dispatchReadyEditions(config,settings,currentWeek) {
       checked(await config.db.from('aca_newsletter_interest_editions').upsert({week,parent_week:parent.week,category,items},{onConflict:'week',ignoreDuplicates:true}))
       child=checked(await config.db.from('aca_newsletter_interest_editions').select('*').eq('week',week).maybeSingle())
     }
+    // Whole-edition retirement is atomic. An orphan retired category is a real inconsistency.
+    if(child.status==='retired' || child.dispatch_state==='retired') {outcomes[category]={held:'needs_review'};continue}
     outcomes[category]=child.status==='sent'?{submitted:true}:await dispatchEdition({...config,newsletterTable:'aca_newsletter_interest_editions'},child,{...settings,topic_id:topicId})
   }
   if(Object.keys(outcomes).length && Object.values(outcomes).every(x=>x.submitted)) {

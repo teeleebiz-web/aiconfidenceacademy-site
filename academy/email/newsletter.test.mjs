@@ -74,3 +74,13 @@ test('malformed unsubscribe link rejected before accessing database',async()=>{
   const res=reply();await handleNewsletterUnsubscribe({method:'POST',url:'/?token=guess'},res,{})
   assert.equal(res.code,400)
 })
+
+test('retired edition is immutable and newly published items remain pending for a later week',async()=>{
+  const now=new Date('2026-11-23T18:00:00Z')
+  const row={week:weekKey(now),status:'retired',dispatch_state:'retired',items:[{id:'a'}]}
+  const db=database({aca_newsletter_state:[{id:'catalog',value:['a']},{id:'resource_baseline',value:true}],aca_newsletter_editions:[row]})
+  const before=structuredClone(row)
+  assert.deepEqual(await prepareEdition(db,[{id:'a'},{id:'b'}],now),{added:0,pending:1})
+  assert.deepEqual(row,before)
+  assert.deepEqual(db.tables.aca_newsletter_state.find(x=>x.id==='catalog').value,['a'])
+})
