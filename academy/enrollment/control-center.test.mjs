@@ -96,6 +96,9 @@ test('automation records nested provider failures and uncertain sends as warning
   [{delivery:{held:'empty_edition'},mode:'prepare_only',failed:0},'completed'],
   [{delivery:{held:'delivery_not_enabled'},failed:0},'completed'],
   [{delivery:{held:'no_new_edition'},failed:0},'completed'],
+  [{delivery:{categories:{'Books & Resources':{skipped:true,reason:'provider_confirmed_no_eligible_recipients'}}},failed:0},'completed'],
+  [{delivery:{categories:{Videos:{held:'retry_scheduled'}}},failed:0},'completed'],
+  [{delivery:{held:'no_new_edition',open_reviews:[{held:'needs_review',newsletter_incident:'2026-10-05:Videos:Delivery rejected'}]},failed:0},'warning'],
  ]
  for(const [result,expected] of outcomes){
   const updates=[],db={from(){return {insert(){return this},select(){return this},single:async()=>({data:{id:requestId}}),update(value){updates.push(value);return this},eq:async()=>({error:null})}}}

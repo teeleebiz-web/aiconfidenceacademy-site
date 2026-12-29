@@ -107,7 +107,7 @@ export async function runNewsletterMaintenance(config, catalog, now = new Date()
     await new Promise(resolve=>setTimeout(resolve,1600))
   }
   summary.edition = await prepareEdition(config.db,catalog,now)
-  summary.delivery = syncEnabled && !summary.failed ? await dispatchReadyEditions(config,settings.value,weekKey(now)) : {held:'subscriber_sync_not_ready'}
+  summary.delivery = syncEnabled && !summary.failed ? await dispatchReadyEditions(config,settings.value,weekKey(now),now) : {held:'subscriber_sync_not_ready'}
   checked(await config.db.from('aca_newsletter_state').upsert({id:'last_run',value:{...summary,at:started},updated_at:started}))
   return summary
 }

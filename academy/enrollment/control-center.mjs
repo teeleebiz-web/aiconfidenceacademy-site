@@ -319,7 +319,7 @@ export async function recordAutomationRun(req,res,config,job,handler) {
   if(runId) try {checked(await config.db.from('aca_automation_runs').update({finished_at:new Date().toISOString(),status:outcome,result}).eq('id',runId))}catch{historyFailed=true}
   // Alert failures never replace the original job response or rerun its work.
   if(config.resend && job!=='operations-monitor') try {
-    if(outcome!=='completed'||historyFailed)await queueOperationalAlert(config,{job,runId,reason:outcome!=='completed'?`job_${outcome}`:'history_failed',occurredAt:startedAt})
+    if(outcome!=='completed'||historyFailed)await queueOperationalAlert(config,{job,runId,reason:outcome!=='completed'?`job_${outcome}`:'history_failed',occurredAt:startedAt,result})
     const alerts=await dispatchOperationalAlerts(config)
     if(runId)checked(await config.db.from('aca_automation_runs').update({result:{...result,operational_alerts:alerts},status:outcome==='completed'&&(alerts.retry||alerts.review)?'warning':outcome}).eq('id',runId))
   }catch{

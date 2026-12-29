@@ -308,3 +308,23 @@ test('a later backup failure has its own alert after an earlier same-day recover
  assert.equal(c.tables.aca_operational_alerts.length,2)
  await dispatchOperationalAlerts(c.config,c.now);assert.equal(c.sends.length,2)
 })
+
+test('same durable newsletter incident sends only one owner alert over multiple daily runs; new issue still alerts',async()=>{
+ const c=fixture()
+ const result={delivery:{categories:{Videos:{held:'needs_review',newsletter_incident:'2026-10-05:Videos:Delivery rejected (HTTP 422)'}}},failed:0}
+ const first={job:'newsletter-maintenance',reason:'job_warning',occurredAt:'2026-10-17T18:00:00Z',result}
+ await queueOperationalAlert(c.config,first)
+ await dispatchOperationalAlerts(c.config,c.now)
+ c.now='2026-10-18T21:00:00Z'
+ c.tables.aca_automation_runs.push({id:randomUUID(),job:'installment-maintenance',started_at:'2026-10-18T09:00:00Z',finished_at:'2026-10-18T09:01:00Z',status:'completed'},
+   {id:randomUUID(),job:'lesson-releases',started_at:'2026-10-18T16:00:00Z',finished_at:'2026-10-18T16:01:00Z',status:'completed'},
+   {id:randomUUID(),job:'newsletter-maintenance',started_at:'2026-10-18T18:00:00Z',finished_at:'2026-10-18T18:01:00Z',status:'warning',result})
+ await checkOperationalRuns(c.config,c.now)
+ assert.equal(c.tables.aca_operational_alerts.length,1);assert.equal(c.sends.length,1)
+ await queueOperationalAlert(c.config,{...first,occurredAt:'2026-10-18T18:00:00Z',result:{delivery:{categories:{Videos:{held:'needs_review',newsletter_incident:'2026-10-12:Videos:Delivery rejected (HTTP 422)'}}}}})
+ await dispatchOperationalAlerts(c.config,c.now)
+ assert.equal(c.tables.aca_operational_alerts.length,2);assert.equal(c.sends.length,2)
+ // Unrelated sync errors still escalate, even while an incident is already known.
+ await queueOperationalAlert(c.config,{...first,occurredAt:'2026-10-18T18:00:00Z',result:{...result,failed:1}})
+ assert.equal(c.tables.aca_operational_alerts.length,3)
+})
