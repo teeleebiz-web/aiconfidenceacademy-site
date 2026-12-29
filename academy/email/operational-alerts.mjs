@@ -31,7 +31,22 @@ export function scheduledSlot(job, now, allowance = 0) {
   return scheduled.toISOString()
 }
 
-export async function queueOperationalAlert(config, { job, reason, runId = null, occurredAt = new Date().toISOString() }) {
+// Keep repeated newsletter review incidents visible in run history without emailing
+// the owner again on every daily schedule. Other errors retain daily alert semantics.
+function newsletterIncidentKeys(result) {
+  const keys=new Set()
+  let generic=false
+  function visit(value) {
+    if(!value || typeof value!=='object') return
+    if(value.held==='needs_review' && typeof value.newsletter_incident==='string' && value.newsletter_incident.length<=250) keys.add(hash(value.newsletter_incident))
+    else if(['needs_review','provider_reconciliation_required','provider_status_requires_review','send_in_progress_or_requires_review'].includes(value.held)) generic=true
+    if(Number(value.failed)>0 || value.error) generic=true
+    Object.values(value).forEach(visit)
+  }
+  visit(result)
+  return {keys:[...keys],generic}
+}
+export async function queueOperationalAlert(config, { job, reason, runId = null, occurredAt = new Date().toISOString(), result = null }) {
   if (!monitoredJobs[job] || !reasons[reason]) return
   if (reason === 'verification_test' && job !== 'storage-backups') return
   // Recovery events are created only by the atomic proof-checked database reconciler.
@@ -39,11 +54,14 @@ export async function queueOperationalAlert(config, { job, reason, runId = null,
   const recipients = checked(await config.db.rpc('aca_support_alert_recipients'))
   if (!Array.isArray(recipients) || !recipients.length) throw new Error('No trusted alert recipients')
   const slot = scheduledSlot(job, new Date(occurredAt))
+  const incident=job==='newsletter-maintenance' && reason==='job_warning'?newsletterIncidentKeys(result):{keys:[],generic:true}
+  const scopes=incident.keys.map(key=>'incident:'+key)
+  if(!scopes.length || incident.generic) scopes.push(slot)
   for (const { email } of recipients) {
     const recipient = String(email).trim().toLowerCase()
     // Coalesce repeated failures of the same daily task, independently for each owner.
-    checked(await config.db.from('aca_operational_alerts').upsert({
-      event_key: `${job}:${slot}:${reason}${job === 'storage-backups' && runId ? `:run:${runId}` : ''}:${hash(recipient)}`,
+    for(const scope of scopes) checked(await config.db.from('aca_operational_alerts').upsert({
+      event_key: `${job}:${scope}:${reason}${job === 'storage-backups' && runId ? `:run:${runId}` : ''}:${hash(recipient)}`,
       job, reason, run_id: runId, occurred_at: occurredAt, recipient,
     }, { onConflict: 'event_key', ignoreDuplicates: true }))
   }
@@ -146,7 +164,7 @@ export async function checkOperationalRuns(config, now = new Date()) {
     }
     const slot = scheduledSlot(job, now, 2 * hour)
     if (Date.parse(slot) < Date.parse(activatedAt)) continue
-    const runs = checked(await config.db.from('aca_automation_runs').select('id,status,started_at,finished_at').eq('job', job).gte('started_at', slot).lte('started_at', now.toISOString()).order('started_at', { ascending: false }).limit(100))
+    const runs = checked(await config.db.from('aca_automation_runs').select('id,status,started_at,finished_at,result').eq('job', job).gte('started_at', slot).lte('started_at', now.toISOString()).order('started_at', { ascending: false }).limit(100))
     if (!runs.length) {
       await queueOperationalAlert(config, { job, reason: 'run_missing', occurredAt: slot })
       issues++
@@ -154,7 +172,7 @@ export async function checkOperationalRuns(config, now = new Date()) {
     for (const run of runs) {
       const reason = ['failed', 'warning'].includes(run.status) ? `job_${run.status}` : !run.finished_at && now.getTime() - Date.parse(run.started_at) > (monitoredJobs[job].stalledMinutes ?? 15) * 60000 ? 'run_stalled' : null
       if (reason) {
-        await queueOperationalAlert(config, { job, reason, runId: run.id, occurredAt: run.started_at })
+        await queueOperationalAlert(config, { job, reason, runId: run.id, occurredAt: run.started_at, result:run.result })
         issues++
       }
     }
