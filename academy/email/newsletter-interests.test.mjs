@@ -62,3 +62,31 @@ test('each category has an independent durable broadcast, matching content, and 
  await dispatchReadyEditions(config,settings,'2026-10-12');assert.equal(sent.length,4)
  assert.equal(db.tables.aca_newsletter_editions[0].status,'sent')
 })
+
+test('retired parent and its recorded draft are skipped while a later edition remains eligible',async()=>{
+ const db=dbForRouting()
+ const parent=db.tables.aca_newsletter_editions[0]
+ Object.assign(parent,{status:'retired',dispatch_state:'retired',submitted_at:null})
+ const child={week:parent.week+':Books & Resources',parent_week:parent.week,category:'Books & Resources',items:routeItems(items,'Books & Resources'),status:'retired',dispatch_state:'retired',submitted_at:null,broadcast_id:'retained-draft'}
+ db.tables.aca_newsletter_interest_editions.push(child)
+ const before=structuredClone({parent,child})
+ const touched=[],config={db,testMode:true,resend:{broadcasts:{create:async()=>{touched.push('create');return {data:{id:'new-draft'}}},get:async id=>{touched.push(id);return {data:{status:'draft'}}},send:async id=>{touched.push('send:'+id);return {data:{id}}}}}}
+ const settings={delivery_enabled:true,mailing_address:'TEST ADDRESS',segment_id:'aca-only'}
+ assert.deepEqual(await dispatchReadyEditions(config,settings,'2026-10-12'),{held:'no_new_edition'})
+ assert.deepEqual(touched,[])
+ db.tables.aca_newsletter_editions.push({week:'2026-10-12',status:'draft',items:[items[1]]})
+ const result=await dispatchReadyEditions(config,settings,'2026-10-19')
+ assert.equal(result.categories['Books & Resources'].submitted,true)
+ assert.deepEqual(touched,['create','new-draft','send:new-draft'])
+ assert.deepEqual({parent,child},before)
+ assert.equal(db.tables.aca_newsletter_editions[1].status,'sent')
+})
+test('a retired child without a retired parent is held for review and never sent',async()=>{
+ const db=dbForRouting(),parent=db.tables.aca_newsletter_editions[0]
+ parent.items=[items[1]]
+ db.tables.aca_newsletter_interest_editions.push({week:parent.week+':Books & Resources',parent_week:parent.week,category:'Books & Resources',items:[items[1]],status:'retired',dispatch_state:'retired',broadcast_id:'retained-draft'})
+ const config={db,testMode:true,resend:{broadcasts:{create:()=>assert.fail('no create'),get:()=>assert.fail('no fetch'),send:()=>assert.fail('no send')}}}
+ const result=await dispatchReadyEditions(config,{delivery_enabled:true,mailing_address:'TEST ADDRESS',segment_id:'aca-only'},'2026-10-12')
+ assert.deepEqual(result,{categories:{'Books & Resources':{held:'needs_review'}}})
+ assert.equal(parent.status,'draft')
+})
