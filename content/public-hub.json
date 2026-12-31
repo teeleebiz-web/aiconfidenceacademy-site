@@ -204,6 +204,19 @@
   ],
   "books": [
     {
+      "slug": "thinking-together",
+      "title": "Thinking Together",
+      "subtitle": "A Human Life in Conversation with Artificial Intelligence",
+      "description": "Terrence Lee reflects on a lifetime of human experience and the role of AI in his creative work, learning, and personal discovery. This personal narrative explores how meaningful conversations with artificial intelligence can help us develop ideas while keeping human experience, judgment, and purpose at the center.",
+      "type": "Human-AI collaboration",
+      "cover": "cream",
+      "coverImage": "/assets/book-covers/thinking-together-20261231.webp",
+      "author": "Terrence Lee",
+      "topics": [],
+      "digital": "51-page PDF edition prepared",
+      "audio": "Audio is not offered on this page"
+    },
+    {
       "slug": "when-ai-says-it-is-done",
       "title": "When AI Says It Is Done",
       "subtitle": "AI Errors, Guardrails, and Better Working Habits",
